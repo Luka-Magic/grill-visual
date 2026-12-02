@@ -330,6 +330,7 @@ table.cases td:first-child { color: var(--text); }
 #lightbox { display: none; position: fixed; inset: 0; background: var(--scrim); z-index: 50; padding: 56px 32px 40px; overflow: hidden; }
 #lightbox.show { display: flex; align-items: center; justify-content: center; }
 #lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; transform-origin: 0 0; cursor: zoom-in; user-select: none; -webkit-user-drag: none; touch-action: none; }
+main img, .wrap img { cursor: zoom-in; }
 #lightbox.zoomed img { cursor: grab; }
 #lightbox.dragging img { cursor: grabbing; }
 .lb-close { position: absolute; z-index: 2; top: 12px; right: 16px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
@@ -435,17 +436,24 @@ JS = """
     lbReset();
     if (lb.back && lb.back.focus) lb.back.focus();
   }
-  document.querySelectorAll(".q-image img, .opt img").forEach(function (img) {
-    img.addEventListener("click", function (e) {
-      e.stopPropagation();
-      lb.back = img;
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt || "";
-      lbReset();
-      lightbox.classList.add("show");
-      lightbox.querySelector(".lb-close").focus();
-    });
-  });
+  function lbOpen(src, alt, back) {
+    lb.back = back;
+    lightboxImg.src = src;
+    lightboxImg.alt = alt || "";
+    lbReset();
+    lightbox.classList.add("show");
+    lightbox.querySelector(".lb-close").focus();
+  }
+  // ページの中の画像はすべて拡大で開く(問い・選択肢の画像も、本文の表の中の画像も)。
+  // 画像ファイルへのリンクも、ページを離れずに拡大で開く(枠の中が画像だけになって戻れなくなるのを防ぐ)
+  var IMAGE_HREF = /\\.(png|jpe?g|gif|webp|svg|avif)(\\?.*)?$/i;
+  document.addEventListener("click", function (e) {
+    if (!lightbox || lightbox.contains(e.target)) return;
+    var img = e.target.closest ? e.target.closest("img") : null;
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (img) { e.preventDefault(); e.stopPropagation(); lbOpen(img.currentSrc || img.src, img.alt, img); return; }
+    if (a && IMAGE_HREF.test(a.getAttribute("href"))) { e.preventDefault(); lbOpen(a.href, a.textContent, a); }
+  }, true);
   if (lightbox) {
     lightbox.querySelector(".lb-close").addEventListener("click", function (e) { e.stopPropagation(); lbClose(); });
     // 画像の外(暗い所)を押したら閉じる。画像を押しても閉じない(拡大・移動のため)
