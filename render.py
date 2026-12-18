@@ -326,9 +326,18 @@ table.cases td:first-child { color: var(--text); }
   .tab-pane.active > .panel, .tab-pane.active > .free-answer, .tab-pane.active > .q-card.wide { grid-column: 1 / -1; }
   .answer-inner { max-width: 1480px; }
 }
-#lightbox { display: none; position: fixed; inset: 0; background: var(--scrim); z-index: 50; cursor: zoom-out; padding: 32px; }
+/* 画像の拡大: 閉じるボタン・Esc・外側を押して閉じる。ホイールで拡大縮小、拡大中はドラッグで動かす、ダブルクリックで元に戻す */
+#lightbox { display: none; position: fixed; inset: 0; background: var(--scrim); z-index: 50; padding: 56px 32px 40px; overflow: hidden; }
 #lightbox.show { display: flex; align-items: center; justify-content: center; }
-#lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+#lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; transform-origin: 0 0; cursor: zoom-in; user-select: none; -webkit-user-drag: none; touch-action: none; }
+main img, .wrap img { cursor: zoom-in; }
+#lightbox.zoomed img { cursor: grab; }
+#lightbox.dragging img { cursor: grabbing; }
+.lb-close { position: absolute; z-index: 2; top: 12px; right: 16px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.lb-close:hover { border-color: var(--sub); }
+.lb-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lb-close svg { width: 16px; height: 16px; }
+.lb-hint { position: absolute; z-index: 2; bottom: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 6px; background: var(--panel); color: var(--sub); font-size: 12px; white-space: nowrap; pointer-events: none; }
 @media (max-width: 760px) {
   .wrap { padding: 24px 16px 40px; }
   body.has-bar .wrap { padding-bottom: 212px; }
@@ -340,6 +349,9 @@ table.cases td:first-child { color: var(--text); }
   .progress i b { transition: transform 0.15s; }
 }
 """
+
+# 画像の拡大の窓(閉じるボタン・使い方の一言)。出してある質問票の置き換えでも使う
+LIGHTBOX_HTML = '<div id="lightbox" role="dialog" aria-modal="true" aria-label="画像の拡大"><button type="button" class="lb-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>閉じる</button><img src="" alt=""><p class="lb-hint">ホイールで拡大・縮小、拡大中はドラッグで移動、ダブルクリックで元の大きさ、Esc で閉じる</p></div>'
 
 JS = """
 (function () {
@@ -412,14 +424,71 @@ JS = """
 
   var lightbox = document.getElementById("lightbox");
   var lightboxImg = lightbox ? lightbox.querySelector("img") : null;
-  document.querySelectorAll(".q-image img, .opt img").forEach(function (img) {
-    img.addEventListener("click", function (e) {
-      e.stopPropagation();
-      lightboxImg.src = img.src;
-      lightbox.classList.add("show");
+  // 拡大の状態: 倍率 z と、画像の左上のずれ (x, y)。transform だけで動かす
+  var lb = { z: 1, x: 0, y: 0, drag: null, moved: false, back: null };
+  function lbApply() {
+    lightboxImg.style.transform = "translate(" + lb.x + "px, " + lb.y + "px) scale(" + lb.z + ")";
+    lightbox.classList.toggle("zoomed", lb.z > 1);
+  }
+  function lbReset() { lb.z = 1; lb.x = 0; lb.y = 0; lbApply(); }
+  function lbClose() {
+    lightbox.classList.remove("show", "zoomed", "dragging");
+    lbReset();
+    if (lb.back && lb.back.focus) lb.back.focus();
+  }
+  function lbOpen(src, alt, back) {
+    lb.back = back;
+    lightboxImg.src = src;
+    lightboxImg.alt = alt || "";
+    lbReset();
+    lightbox.classList.add("show");
+    lightbox.querySelector(".lb-close").focus();
+  }
+  // ページの中の画像はすべて拡大で開く(問い・選択肢の画像も、本文の表の中の画像も)。
+  // 画像ファイルへのリンクも、ページを離れずに拡大で開く(枠の中が画像だけになって戻れなくなるのを防ぐ)
+  var IMAGE_HREF = /\\.(png|jpe?g|gif|webp|svg|avif)(\\?.*)?$/i;
+  document.addEventListener("click", function (e) {
+    if (!lightbox || lightbox.contains(e.target)) return;
+    var img = e.target.closest ? e.target.closest("img") : null;
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (img) { e.preventDefault(); e.stopPropagation(); lbOpen(img.currentSrc || img.src, img.alt, img); return; }
+    if (a && IMAGE_HREF.test(a.getAttribute("href"))) { e.preventDefault(); lbOpen(a.href, a.textContent, a); }
+  }, true);
+  if (lightbox) {
+    lightbox.querySelector(".lb-close").addEventListener("click", function (e) { e.stopPropagation(); lbClose(); });
+    // 画像の外(暗い所)を押したら閉じる。画像を押しても閉じない(拡大・移動のため)
+    lightbox.addEventListener("click", function (e) { if (e.target === lightbox) lbClose(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && lightbox.classList.contains("show")) { e.preventDefault(); lbClose(); }
     });
-  });
-  if (lightbox) lightbox.addEventListener("click", function () { lightbox.classList.remove("show"); });
+    // ホイール: カーソルの下の点を動かさずに拡大・縮小(1〜8 倍)
+    lightbox.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var r = lightboxImg.getBoundingClientRect();
+      var px = (e.clientX - r.left) / lb.z, py = (e.clientY - r.top) / lb.z;
+      var z = Math.min(8, Math.max(1, lb.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      if (z === 1) { lbReset(); return; }
+      lb.x += (e.clientX - r.left) - px * z;
+      lb.y += (e.clientY - r.top) - py * z;
+      lb.z = z;
+      lbApply();
+    }, { passive: false });
+    lightboxImg.addEventListener("pointerdown", function (e) {
+      if (lb.z <= 1) return;
+      lb.drag = { sx: e.clientX, sy: e.clientY, x: lb.x, y: lb.y };
+      lightboxImg.setPointerCapture(e.pointerId);
+      lightbox.classList.add("dragging");
+    });
+    lightboxImg.addEventListener("pointermove", function (e) {
+      if (!lb.drag) return;
+      lb.x = lb.drag.x + e.clientX - lb.drag.sx; lb.y = lb.drag.y + e.clientY - lb.drag.sy;
+      lbApply();
+    });
+    var endDrag = function () { lb.drag = null; lightbox.classList.remove("dragging"); };
+    lightboxImg.addEventListener("pointerup", endDrag);
+    lightboxImg.addEventListener("pointercancel", endDrag);
+    lightboxImg.addEventListener("dblclick", function (e) { e.preventDefault(); lbReset(); });
+  }
 
   // ---- 各問のチャット(回答の送信とは独立) ----
   (function setupChat() {
@@ -1071,7 +1140,7 @@ def main() -> None:
 {"".join(panes)}
 </div>
 {answer_bar}
-<div id="lightbox"><img src="" alt=""></div>
+{LIGHTBOX_HTML}
 <script>{JS.replace("__CONFIG__", script_json(config))}</script>
 </body>
 </html>
