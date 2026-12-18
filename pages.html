@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>説明</title>
+<meta name="description" content="プロジェクトごとの説明ページの一覧。選ぶと右に開きます。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* 統合ページ(dashboard.html)と同じ色・書体。docs/design/2026-11-27-design-v2.md に従う */
+:root {
+  --bg: #1c1a17; --panel: #24221e; --side: #201e1b; --line: #3a3730;
+  --text: #ebe6dc; --sub: #b0a99b; --mute: #9a9487;
+  --accent: #e27a52; --sel-bg: rgba(226, 122, 82, 0.13); --hover: #2b2924; --input: #191714;
+  --s-wait: #95b283; --s-review: #93b6cc; --field-line: #7a7468; --focus: #e27a52;
+  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  --mono: "IBM Plex Mono", "Consolas", "Menlo", monospace;
+  --side-w: 340px;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); display: flex; height: 100dvh; overflow: hidden; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+:where(button, a, input, iframe, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#side { width: var(--side-w); flex: 0 0 var(--side-w); display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); min-height: 0; }
+.top { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.brand b { font-weight: 600; font-size: 15px; }
+.brand a { font-size: 12px; color: var(--mute); text-decoration: none; }
+.brand a:hover { color: var(--text); }
+.inp { width: 100%; background: var(--input); border: 1px solid var(--field-line); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.inp:focus { border-color: var(--accent); }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.kinds button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--sub); cursor: pointer; }
+.kinds button.on { background: var(--sel-bg); border-color: var(--accent); color: var(--text); }
+#list { flex: 1; overflow-y: auto; padding: 4px 8px 16px; border-top: 1px solid var(--line); list-style: none; }
+.it { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-left: 3px solid transparent; border-radius: 0 6px 6px 0; cursor: pointer; text-decoration: none; }
+.it:hover { background: var(--hover); }
+.it.active { border-left-color: var(--accent); background: var(--sel-bg); }
+.it .t { font-size: 13.5px; overflow-wrap: anywhere; }
+.it .m { display: flex; gap: 8px; font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.it .k { color: var(--s-review); } .it .k.q { color: var(--s-wait); }
+.it.new .t::after { content: "新しい"; margin-left: 6px; font-size: 11px; color: var(--accent); }
+#main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.bar { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--sub); }
+.bar b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar a { margin-left: auto; white-space: nowrap; }
+iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+.empty { padding: 32px 24px; color: var(--sub); }
+.projects { list-style: none; padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; width: 100%; align-content: start; overflow-y: auto; }
+.projects a { display: block; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-decoration: none; }
+.projects a:hover { border-color: var(--accent); }
+.projects small { display: block; color: var(--mute); margin-top: 4px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { #side { width: 100%; flex-basis: 100%; border-right: 0; } #main { display: none; } }
+</style>
+</head>
+<body>
+<nav id="side" aria-label="説明の一覧" hidden>
+  <div class="top">
+    <div class="brand"><b id="name"></b><a href="../">ほかのプロジェクト</a></div>
+    <input class="inp" id="q" type="search" placeholder="題で探す" aria-label="題で探す">
+    <div class="kinds" id="kinds" role="group" aria-label="種類で絞る"></div>
+  </div>
+  <ul id="list"></ul>
+</nav>
+<main id="main" hidden>
+  <div class="bar"><b id="cur"></b><a id="open" href="#" target="_blank" rel="noopener">新しいタブで開く</a></div>
+  <iframe id="frame" title="選んだ説明"></iframe>
+</main>
+<ul class="projects" id="projects" hidden></ul>
+<script>
+(function () {
+  "use strict";
+  var NEW_SECONDS = 24 * 3600;     // これより新しいページに「新しい」を付ける
+  var POLL_MS = 10000;             // 新しいページが増えたら一覧に足す
+  // board の中継(/grill/p/…)からも開けるように、URL は開いた場所の手前(prefix)から組み立てる
+  var m = location.pathname.match(/^(.*\/)p\/(?:([^/]+)\/?)?$/) || [];
+  var prefix = m[1] || "/", project = decodeURIComponent(m[2] || "");
+  function at(url) { return prefix + url.replace(/^\//, ""); }
+  var items = [], kind = "すべて", current = null;
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function day(e) { return e.date || new Date(e.updated * 1000).toISOString().slice(0, 10); }
+
+  function showProjects() {
+    document.title = "説明 · プロジェクト";
+    var ul = $("projects"); ul.hidden = false;
+    fetch(at("/api/pages")).then(function (r) { return r.json(); }).then(function (doc) {
+      ul.textContent = "";
+      if (!doc.projects.length) { ul.appendChild(el("li", "empty", "まだ説明のページがありません")); return; }
+      doc.projects.forEach(function (p) {
+        var li = el("li"), a = el("a"); a.href = at("/p/" + encodeURIComponent(p.name) + "/");
+        a.appendChild(el("b", "", p.name));
+        a.appendChild(el("small", "", p.count + " 件 · 最終 " + new Date(p.updated * 1000).toLocaleString("ja-JP")));
+        li.appendChild(a); ul.appendChild(li);
+      });
+    });
+  }
+
+  function render() {
+    var q = $("q").value.trim().toLowerCase(), list = $("list"), now = Date.now() / 1000;
+    list.textContent = "";
+    var shown = items.filter(function (e) {
+      return (kind === "すべて" || e.kind === kind) && (!q || e.title.toLowerCase().indexOf(q) >= 0 || e.id.indexOf(q) >= 0);
+    });
+    if (!shown.length) list.appendChild(el("li", "empty", items.length ? "当てはまるページがありません" : "まだ説明のページがありません"));
+    shown.forEach(function (e) {
+      var li = el("li"), a = el("a", "it" + (current === e.id ? " active" : "") + (now - e.updated < NEW_SECONDS ? " new" : ""));
+      a.href = "#" + encodeURIComponent(e.id);
+      a.appendChild(el("span", "t", e.title));
+      var m = el("span", "m");
+      m.appendChild(el("span", "", day(e)));
+      m.appendChild(el("span", "k" + (e.kind === "質問票" ? " q" : ""), e.kind));
+      a.appendChild(m);
+      a.addEventListener("click", function (ev) {
+        if (innerWidth <= 760) { ev.preventDefault(); location.href = at(e.url); }  // 狭い画面はページそのものを開く
+      });
+      li.appendChild(a); list.appendChild(li);
+    });
+    var kinds = ["すべて"].concat(items.map(function (e) { return e.kind; }).filter(function (k, i, a) { return a.indexOf(k) === i; }));
+    var box = $("kinds"); box.textContent = "";
+    kinds.forEach(function (k) {
+      var b = el("button", k === kind ? "on" : "", k); b.type = "button"; b.setAttribute("aria-pressed", String(k === kind));
+      b.addEventListener("click", function () { kind = k; render(); });
+      box.appendChild(b);
+    });
+  }
+
+  function select() {
+    var id = decodeURIComponent(location.hash.slice(1)), e = null;
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) e = items[i];
+    e = e || items[0];
+    if (!e) { $("cur").textContent = ""; $("open").hidden = true; return; }
+    if (current !== e.id) { current = e.id; $("frame").src = at(e.url); }
+    $("cur").textContent = e.title; $("open").hidden = false; $("open").href = at(e.url);
+    document.title = e.title + " · " + project;
+    render();
+  }
+
+  function load() {
+    return fetch(at("/api/pages?project=") + encodeURIComponent(project)).then(function (r) { return r.json(); })
+      .then(function (doc) { items = doc.pages || []; if (current === null) select(); else render(); });
+  }
+
+  if (!project) { showProjects(); return; }
+  $("side").hidden = false; $("main").hidden = false; $("name").textContent = project;
+  $("q").addEventListener("input", render);
+  addEventListener("hashchange", select);
+  load();
+  setInterval(function () { if (document.visibilityState === "visible") load(); }, POLL_MS);
+})();
+</script>
+</body>
+</html>

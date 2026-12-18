@@ -147,6 +147,9 @@ grill-visual 自体の見た目を直す間だけ使う。普段使いのサー�
   (ThreadingHTTPServer。127.0.0.1:8787。`GRILL_ROOT` / `GRILL_PORT` はテスト用)
 - `state.py` — 題材ごとの状態算出(純粋関数)
 - `dashboard.html` — 統合ページ(単一ファイル。CSS・JS 内蔵)
+- `pages.py` `pages.html` — プロジェクトごとの説明の固定のページ `/p/<プロジェクト>/`(左に一覧、右で開く)と `/api/pages`。
+  一覧に入るのは `p/<プロジェクト>/*.html`、`pages.json` の `assign`(置き場所を決める前のページ → プロジェクト)、
+  `project` が同じ質問票。`/p/<名前>/design-system/…` は共有の部品を返す。置き場所の決まりは `~/.claude/rules/common/explain-pages.md`
 - `chat.py` — 各問のチャットの保存(`chat/<topic>.jsonl`)と、AI 側の CLI(`watch` / `reply`)
 - `docs/design/2026-11-27-design-v2.md` — 画面の設計(色・書体・配置の仕様。render.py と dashboard.html はこれに従う)
 - `serve.sh` — サーバーの冪等起動(ポート衝突・二重起動を検知)。`server.py` や `chat.py` を直したら

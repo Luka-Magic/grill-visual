@@ -3,6 +3,8 @@
 
 GET  /  /index.html   … 統合ページ(dashboard.html。スキルのディレクトリから毎回読む)
 GET  /api/state       … 全題材の状態 JSON(state.scan の結果。待ち/回答済み/完了/エラー)
+GET  /p/  /p/<名前>/  … プロジェクトごとの説明ページの固定のページ(pages.html。左に一覧、右で開く)
+GET  /api/pages[?project=] … プロジェクトの一覧、またはそのプロジェクトのページの一覧(pages.py)
 GET  /<file>.html 等  … ~/.agent/diagrams/ の静的配信(従来どおり)
 POST /submit          … 質問票の回答 JSON を ~/.agent/diagrams/answers/ に保存
                         (エージェントはこのファイルの出現を監視して回答を受け取る)
@@ -26,6 +28,7 @@ import functools
 import http.client
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -34,6 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 import chat
+import pages
 import state
 
 ROOT = state.resolve_root()
@@ -41,6 +45,8 @@ PORT = int(os.environ.get("GRILL_PORT", "8787"))
 BIND = "127.0.0.1"
 SKILL_DIR = Path(__file__).resolve().parent
 DASHBOARD = SKILL_DIR / "dashboard.html"
+PAGES_HTML = SKILL_DIR / "pages.html"
+SHARED_PARTS_RE = re.compile(r"^/p/([^/]+)/(design-system/.*)$")
 MAX_BODY_BYTES = 1_000_000
 DRAIN_LIMIT_BYTES = 8 * MAX_BODY_BYTES  # 大きすぎる本文は読み捨ててから 400 を返す(この上限を超えたら切る)
 NO_STORE = "no-store"
@@ -165,6 +171,15 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(state.snapshot_to_dict(state.scan(self.root)))
         elif path == "/api/chat":
             self._get_chat()
+        elif path == "/api/pages":
+            self._get_pages()
+        elif path in ("/p", "/p/") or (path.startswith("/p/") and path.endswith("/") and path.count("/") == 3):
+            self._send_pages_html(path)
+        elif path.startswith("/p/") and path.count("/") == 2 and pages.valid_project(path[3:]):
+            self.send_response(301)  # /p/<名前> → /p/<名前>/(ページの中の相対リンクのため)
+            self.send_header("Location", path.rsplit("/", 1)[1] + "/")  # 相対(board の中継の下でも同じ所へ)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
         elif path.startswith("/api/"):
             self.send_error(404)
         else:
@@ -191,6 +206,32 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self._send_bytes(inject_before_body_end(body, UI_COMMENTS_SHEET), "text/html; charset=utf-8")
 
+    def _send_pages_html(self, path: str) -> None:
+        name = path.strip("/")[2:]
+        if name and not pages.valid_project(name):
+            self.send_error(404)
+            return
+        try:
+            body = PAGES_HTML.read_bytes()
+        except OSError as exc:
+            self.log_error("pages.html を読めない: %s", exc)
+            self.send_error(500, "pages.html is missing")
+            return
+        self._send_bytes(body, "text/html; charset=utf-8")
+
+    def _get_pages(self) -> None:
+        query = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+        project = (query.get("project") or [""])[0]
+        if not project:
+            self._send_json({"projects": pages.projects(self.root)})
+            return
+        try:
+            found = pages.project_pages(self.root, project)
+        except ValueError as exc:
+            self.send_error(400, str(exc))
+            return
+        self._send_json({"project": project, "pages": found})
+
     def _get_chat(self) -> None:
         query = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
         topic = (query.get("topic") or [""])[0]
@@ -201,11 +242,20 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self._send_json({"messages": messages})
 
+    def _shared_parts(self) -> None:
+        """/p/<名前>/design-system/… は共有の部品(/design-system/…)を返す。
+        説明のページは ./design-system/ を相対で参照するので、プロジェクトのフォルダに置いても同じ部品を使える。"""
+        m = SHARED_PARTS_RE.match(self.path)
+        if m and pages.valid_project(m.group(1)):
+            self.path = "/" + m.group(2)
+
     def do_GET(self) -> None:
+        self._shared_parts()
         if not self._route_get(self.path.split("?", 1)[0]):
             super().do_GET()
 
     def do_HEAD(self) -> None:
+        self._shared_parts()
         if not self._route_get(self.path.split("?", 1)[0]):
             super().do_HEAD()
 
