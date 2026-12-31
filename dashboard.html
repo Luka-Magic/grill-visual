@@ -134,10 +134,14 @@ button:disabled { cursor: not-allowed; color: var(--mute); }
 .empty-inner .file { font-family: var(--mono); color: var(--sub); margin-bottom: 8px; }
 .empty-inner .file:empty { display: none; }
 
+.side-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: -8px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--sub); cursor: pointer; }
+.side-toggle:hover { color: var(--text); background: var(--hover); }
+@media (min-width: 701px) { body.side-closed #side { display: none; } }
+
 /* ---- モバイル ---- */
 #topbar { display: none; }
 #scrim { display: none; }
-@media (max-width: 860px) {
+@media (max-width: 700px) {
   .pairs dt { display: none; }
   .pairs .short { display: inline; }
   .pairs { gap: 12px; min-width: 0; }
@@ -153,6 +157,7 @@ button:disabled { cursor: not-allowed; color: var(--mute); }
   body.drawer-open #side { transform: none; }
   body.drawer-open #scrim { display: block; position: fixed; inset: var(--top-h) 0 0 0; background: var(--scrim); z-index: 20; }
   .bar { padding: 0 16px; }
+  .side-toggle { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -188,7 +193,7 @@ button:disabled { cursor: not-allowed; color: var(--mute); }
 </aside>
 
 <main id="pane">
-  <div class="bar"><span class="st" id="top-state"></span><span class="m" id="top-meta">質問票を選んでください</span><span class="t" id="top-time"></span></div>
+  <div class="bar"><button type="button" class="side-toggle" id="side-toggle" aria-controls="side"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg></button><span class="st" id="top-state"></span><span class="m" id="top-meta">質問票を選んでください</span><span class="t" id="top-time"></span></div>
   <div id="notice" hidden>
     <span id="notice-text">AI が質問票を更新しました。入力中の内容は下書きに残ります。</span>
     <button type="button" class="btn primary" id="reload">再読み込み</button>
@@ -560,6 +565,7 @@ button:disabled { cursor: not-allowed; color: var(--mute); }
     var topic = decodeURIComponent(location.hash.slice(1));
     if (!TOPIC_RE.test(topic)) {
       current = null;
+      document.body.classList.add("drawer-open");  // 選ぶ前は、狭い画面でも一覧を開いておく
       renderTopBar(null);
       showEmpty("質問票を選んでください", "", "左の一覧から選ぶと、ここにそのまま表示されます。URL は #topic で共有できます。");
       return;
@@ -611,6 +617,21 @@ button:disabled { cursor: not-allowed; color: var(--mute); }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") fetchState(); });
   setInterval(function () { if (document.visibilityState === "visible") fetchState(); }, POLL_MS);
   setInterval(renderList, 60000);  // 「5m ago」を進める
+
+  // ---- 一覧の開閉。最初は開いておき、閉じたら次に開いたときも閉じたまま(統合ページと説明のページで共通)
+  var SIDE_KEY = "grill-side-closed";
+  function setSide(closed) {
+    var label = closed ? "一覧を開く" : "一覧を閉じる", b = $("side-toggle");
+    document.body.classList.toggle("side-closed", closed);
+    b.setAttribute("aria-expanded", String(!closed)); b.setAttribute("aria-label", label); b.title = label;
+  }
+  function savedSide() { try { return localStorage.getItem(SIDE_KEY) === "1"; } catch (e) { return false; } }
+  setSide(savedSide());
+  $("side-toggle").addEventListener("click", function () {
+    var closed = !document.body.classList.contains("side-closed");
+    setSide(closed);
+    try { localStorage.setItem(SIDE_KEY, closed ? "1" : "0"); } catch (e) { /* 保存できなくても動く */ }
+  });
 
   applyFilterUi();
   onHashChange();

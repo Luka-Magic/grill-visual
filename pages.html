@@ -51,6 +51,9 @@ button, input { font: inherit; color: inherit; }
 .bar { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--sub); }
 .bar b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar a { margin-left: auto; white-space: nowrap; }
+.side-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: -8px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--sub); cursor: pointer; }
+.side-toggle:hover { color: var(--text); background: var(--hover); }
+@media (min-width: 761px) { body.side-closed #side { display: none; } }
 iframe { flex: 1; border: 0; width: 100%; background: #fff; }
 .empty { padding: 32px 24px; color: var(--sub); }
 .projects { list-style: none; padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; width: 100%; align-content: start; overflow-y: auto; }
@@ -70,7 +73,7 @@ iframe { flex: 1; border: 0; width: 100%; background: #fff; }
   <ul id="list"></ul>
 </nav>
 <main id="main" hidden>
-  <div class="bar"><b id="cur"></b><a id="open" href="#" target="_blank" rel="noopener">新しいタブで開く</a></div>
+  <div class="bar"><button type="button" class="side-toggle" id="side-toggle" aria-controls="side"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg></button><b id="cur"></b><a id="open" href="#" target="_blank" rel="noopener">新しいタブで開く</a></div>
   <iframe id="frame" title="選んだ説明"></iframe>
 </main>
 <ul class="projects" id="projects" hidden></ul>
@@ -149,6 +152,21 @@ iframe { flex: 1; border: 0; width: 100%; background: #fff; }
   }
 
   if (!project) { showProjects(); return; }
+  // ---- 一覧の開閉。最初は開いておき、閉じたら次に開いたときも閉じたまま(統合ページと説明のページで共通)
+  var SIDE_KEY = "grill-side-closed";
+  function setSide(closed) {
+    var label = closed ? "一覧を開く" : "一覧を閉じる", b = $("side-toggle");
+    document.body.classList.toggle("side-closed", closed);
+    b.setAttribute("aria-expanded", String(!closed)); b.setAttribute("aria-label", label); b.title = label;
+  }
+  function savedSide() { try { return localStorage.getItem(SIDE_KEY) === "1"; } catch (e) { return false; } }
+  setSide(savedSide());
+  $("side-toggle").addEventListener("click", function () {
+    var closed = !document.body.classList.contains("side-closed");
+    setSide(closed);
+    try { localStorage.setItem(SIDE_KEY, closed ? "1" : "0"); } catch (e) { /* 保存できなくても動く */ }
+  });
+
   $("side").hidden = false; $("main").hidden = false; $("name").textContent = project;
   $("q").addEventListener("input", render);
   addEventListener("hashchange", select);
