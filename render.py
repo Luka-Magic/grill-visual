@@ -215,7 +215,8 @@ table.cases td:first-child { color: var(--text); }
 .rule-cases-toggle:hover { color: var(--text); }
 .rule-cases { margin-top: 8px; }
 .rule-cases .cases { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.cases li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.cases li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13.5px; line-height: 1.6; position: relative; padding-left: 16px; }
+.cases li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--sub); }
 .cases .do { color: var(--text); }
 .cases .to { color: var(--mute); align-self: center; }
 .cases .then { color: var(--sub); }

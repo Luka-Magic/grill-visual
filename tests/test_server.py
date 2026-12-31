@@ -293,7 +293,7 @@ def test_ui_comments_down_gives_502(base: str, monkeypatch):
         assert err.code == 502
 
 
-# ---------------------------------------------------------------- ui-comments の入り切り(お試し用のサーバーだけ入れる)
+# ---------------------------------------------------------------- ui-comments の入り切り(serve.sh と trial.sh が入れる)
 
 def test_ui_comments_off_by_default(base: str, root: Path):
     (root / "grill-a.html").write_text("<html><body>sheet</body></html>", encoding="utf-8")
@@ -302,6 +302,7 @@ def test_ui_comments_off_by_default(base: str, root: Path):
     assert exc.value.code == 404
     assert b"overlay.js" not in get(f"{base}/")[2]
     assert b"overlay.js" not in get(f"{base}/grill-a.html")[2]
+    assert b"overlay.js" not in get(f"{base}/p/demo/")[2]
 
 
 def test_ui_comments_on_injects_overlay(base: str, root: Path, monkeypatch):
@@ -309,6 +310,44 @@ def test_ui_comments_on_injects_overlay(base: str, root: Path, monkeypatch):
     (root / "grill-a.html").write_text("<html><body>sheet</body></html>", encoding="utf-8")
     dash = get(f"{base}/")[2]
     sheet = get(f"{base}/grill-a.html")[2]
-    assert b'data-project="grill-dashboard"' in dash
-    assert b'data-project="grill-sheet"' in sheet
+    pages_html = get(f"{base}/p/demo/")[2]
+    assert b'dataset.project = "grill-dashboard"' in dash
+    assert b'dataset.project = "grill-pages"' in pages_html
+    assert b'dataset.project = "grill-sheet"' in sheet
     assert sheet.index(b"overlay.js") < sheet.index(b"</body>")
+
+
+def test_ui_comments_on_serves_japanese_topic(base: str, root: Path, monkeypatch):
+    monkeypatch.setattr(server, "UI_COMMENTS", True)
+    (root / "grill-計画.html").write_text("<html><body>sheet</body></html>", encoding="utf-8")
+    assert b"overlay.js" in get(f"{base}/grill-%E8%A8%88%E7%94%BB.html")[2]
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        get(f"{base}/grill-%2F..%2Fgrill-%E8%A8%88%E7%94%BB.html")
+    assert exc.value.code == 404
+
+
+def test_ui_comments_rejects_other_origin(base: str, upstream: list):
+    def send(origin: str) -> int:
+        req = urllib.request.Request(f"{base}/api/threads", data=b"{}", method="POST", headers={"Origin": origin})
+        with urllib.request.urlopen(req, timeout=5) as res:
+            return res.status
+
+    assert send(base) == 201
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        send("https://evil.example")
+    assert exc.value.code == 403 and len(upstream) == 1
+
+
+def test_ui_comments_on_injects_into_explanation_pages(base: str, root: Path, monkeypatch):
+    monkeypatch.setattr(server, "UI_COMMENTS", True)
+    (root / "p" / "demo").mkdir(parents=True)
+    (root / "assets").mkdir()
+    for name in ("p/demo/20261230-a.html", "20261201-old.html", "assets/part.html"):
+        (root / name).write_text("<html><body>doc</body></html>", encoding="utf-8")
+    assert b'dataset.project = "grill-doc"' in get(f"{base}/p/demo/20261230-a.html")[2]
+    assert b'dataset.project = "grill-doc"' in get(f"{base}/20261201-old.html")[2]
+    assert b"overlay.js" not in get(f"{base}/assets/part.html")[2]
+    for bad in ("/p/%2e%2e/20261201-old.html", "/p/demo/%00.html", "/p/demo/none.html"):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            get(base + bad)
+        assert exc.value.code == 404

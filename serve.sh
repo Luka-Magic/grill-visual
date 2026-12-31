@@ -3,6 +3,7 @@
 # 質問票 HTML と統合ページ(http://localhost:8787/)を開くための常駐サーバー。
 # ループバック限定で外部には公開しない。ポートは GRILL_PORT で変えられる(既定 8787)。
 # server.py を直したら `serve.sh --restart` で起動し直す(質問票 HTML・dashboard.html は再起動不要)。
+# ui-comments(画面の要素を指してコメントする道具)も入れる。外すときは GRILL_UI_COMMENTS=0。
 set -u
 PORT="${GRILL_PORT:-8787}"
 DIR="$HOME/.agent/diagrams"
@@ -21,6 +22,12 @@ if [ "${1:-}" = "--restart" ]; then
   done
 fi
 
+# ui-comments の専用サーバー。起こせなければ外して、本体だけ動かす
+UI_COMMENTS="${GRILL_UI_COMMENTS:-1}"
+if [ "$UI_COMMENTS" = 1 ]; then
+  "$(dirname "$(readlink -f "$0")")/ui-comments.sh" || UI_COMMENTS=0
+fi
+
 # 既に自分のサーバーが動いているか(マーカーファイルの配信可否で判定)
 if timeout 3 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/$MARKER" 2>/dev/null; then
   echo "already running: 統合ページ http://localhost:$PORT/"
@@ -33,7 +40,7 @@ if timeout 3 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
   exit 1
 fi
 
-GRILL_PORT="$PORT" setsid nohup python3 "$HOME/.claude/skills/grill-visual/server.py" \
+GRILL_PORT="$PORT" GRILL_UI_COMMENTS="$UI_COMMENTS" setsid nohup python3 "$HOME/.claude/skills/grill-visual/server.py" \
   >"$DIR/.server.log" 2>&1 < /dev/null &
 sleep 1
 if timeout 3 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/$MARKER" 2>/dev/null; then

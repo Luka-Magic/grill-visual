@@ -127,18 +127,20 @@ description: grill(計画の問い詰めインタビュー)をタブ式のダー
 - 質問票の再読み込みは、送信後に AI が次ラウンドを出したとき・見ていた題材が新たに待ちになったときだけ自動。
   それ以外の更新は上部に「再読み込み」を出すだけ(入力中の内容を消さない)
 
-## 画面へのコメント(ui-comments、お試し用だけ)
+## 画面へのコメント(ui-comments)
 
-grill-visual 自体の見た目を直す間だけ使う。普段使いのサーバー(`serve.sh`、8787)には入れない。
+普段使いのサーバー(`serve.sh`)は、統合ページ・説明の固定のページ(`/p/…`)と中の説明ページ・質問票に、画面の要素を指して
+コメントを書くボタンを差し込む。grill-visual 自体の見た目や動きの直しを受けるためのもので、質問票への回答とは別物。
 
-- お試し用のサーバーは `trial.sh` で起動する。配信ルートは `~/.agent/diagrams-trial`、ポートは 127.0.0.1:8791、
-  tailnet では `http://<tailnet のホスト名>:8382/`。`trial.sh --stop` で止める
-- お試し用のサーバーは、統合ページと質問票に、画面の要素を指してコメントを書くボタンを差し込む
-  (`GRILL_UI_COMMENTS=1`)。質問票への回答とは別物
-- お試し用の質問票を描くときは `GRILL_ROOT=~/.agent/diagrams-trial` を付けて render.py と chat.py を動かす
+- 専用サーバーは `ui-comments.sh`(127.0.0.1:4320)。`serve.sh` が一緒に起こす。外すときは `GRILL_UI_COMMENTS=0`
 - コメントの保存先はこのリポジトリの `.ui-comments/`(git に入れない)。読む・返事をするのは ui-comments スキルの手順:
   `node ~/.claude/skills/ui-comments/src/cli.mjs list --dir ~/ai_agent/grill-visual/.ui-comments`
-- 見た目が直ったら `trial.sh --stop` で止め、`tailscale serve --http=8382 off` で中継も外す
+- パネルの「送信」を押すと、`.ui-comments-session` に書いた名前の Claude Code のセッションへ知らせる
+  (`ui-comments-dispatch.sh`)。ほかのセッションで受けるときは、このファイルの名前を書き換える(起動し直しは不要)。
+  そのセッションが動いていなければ送信は失敗し、コメントは送り直せる状態に戻る
+- board の中継(`/grill/…`)から開いたときは差し込まない(board は自分の ui-comments を持つ)
+- 大きな見た目の直しを普段使いと分けて試すときは `trial.sh`(配信ルート `~/.agent/diagrams-trial`、127.0.0.1:8791)。
+  質問票は `GRILL_ROOT=~/.agent/diagrams-trial` を付けて描き、済んだら `trial.sh --stop` で止める
 
 ## 構成ファイル
 
