@@ -84,7 +84,7 @@ issue の本文など外部の文章が質問に混ざっても、スクリプ�
 ./trial.sh --stop     # 止める
 ```
 
-お試し用の質問票は `GRILL_ROOT=~/.agent/diagrams-trial` を付けて `render.py` を動かして作ります。ui-comments スキル(画面の要素を指してコメントする道具)が入っていれば、お試し用のサーバーにだけ読み込みます。
+お試し用の質問票は `GRILL_ROOT=~/.agent/diagrams-trial` を付けて `render.py` を動かして作ります。ui-comments スキル(画面の要素を指してコメントする道具)が入っていれば、普段使いとお試し用のどちらのサーバーでも読み込みます(外すときは `GRILL_UI_COMMENTS=0 ./serve.sh --restart`)。
 
 ## 構成
 
