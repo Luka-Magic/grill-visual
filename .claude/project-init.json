@@ -1,0 +1,23 @@
+{
+  "repo": "Luka-Magic/grill-visual",
+  "flow": "main",
+  "areas": [
+    "render",
+    "server",
+    "chat",
+    "dashboard",
+    "docs"
+  ],
+  "topics": [],
+  "attribution": false,
+  "test_jobs": {
+    "test": "./scripts/test.sh"
+  },
+  "parallel": {
+    "session": "grill-visual",
+    "hub": "grill-visual 中心",
+    "wrapper": "~/bin/grill-visual-parallel.sh",
+    "ui_label": "render",
+    "max_children": 2
+  }
+}
